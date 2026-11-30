@@ -100,4 +100,16 @@ for (const key of [
 }
 ' "$script"
 
+# A refused call logs the method, the path, and Apple's answer, which callers would discard.
+mkdir bin
+printf '#!/bin/sh\necho "{\\"errors\\": [\\"conflict\\"]}"\nexit 22\n' >bin/curl
+chmod +x bin/curl
+error=$(PATH="$PWD/bin:$PATH" BUNDLE_ID=app API_KEY_ID=KEY API_KEY_ISSUER_ID=ISSUER \
+  API_KEY_PRIVATE_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null) \
+  "$script" live 2>&1 >/dev/null || true)
+[[ $error == *'::error::App Store Connect refused GET /v1/apps?filter[bundleId]=app: {"errors": ["conflict"]}'* ]] || {
+  printf 'unexpected error output: %s\n' "$error"
+  exit 1
+}
+
 echo ok

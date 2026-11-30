@@ -125,12 +125,18 @@ console.log(data + "." + signature.toString("base64url"));
 
 # api METHOD PATH [BODY]: calls the App Store Connect API with a fresh token.
 api() {
-  local token args
+  local token args response
   token=$(token)
   # -g keeps curl from reading the brackets in filter[...] as a URL range.
   args=(--fail-with-body -gsS -X "$1" -H "Authorization: Bearer $token")
   [ $# -lt 3 ] || args+=(-H 'Content-Type: application/json' --data "$3")
-  curl "${args[@]}" "https://api.appstoreconnect.apple.com$2"
+  # Callers discard or parse the output, so without this the log shows only the status code and not
+  # which call failed or why.
+  if ! response=$(curl "${args[@]}" "https://api.appstoreconnect.apple.com$2"); then
+    echo "::error::App Store Connect refused $1 $2: $(tr '\n' ' ' <<<"$response")" >&2
+    return 1
+  fi
+  echo "$response"
 }
 
 # app: prints the App Store Connect ID of the app with the bundle ID BUNDLE_ID.
