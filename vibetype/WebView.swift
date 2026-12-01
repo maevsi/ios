@@ -1,3 +1,4 @@
+import CoreNFC
 import UIKit
 import WebKit
 import AuthenticationServices
@@ -35,6 +36,11 @@ func createWebView(container: UIView, WKSMH: AnyObject & WKScriptMessageHandler,
     if #unavailable(iOS 27.0) {
         userContentController.add(weakHandler, name: "geolocation")
         userContentController.addUserScript(geolocationScript)
+    }
+    // iPads and older iPhones have no NFC reader, so the web app keeps telling them NFC is unsupported.
+    if NFCTagReaderSession.readingAvailable {
+        userContentController.add(weakHandler, name: "nfc")
+        userContentController.addUserScript(nfcScript)
     }
 
     config.userContentController = userContentController

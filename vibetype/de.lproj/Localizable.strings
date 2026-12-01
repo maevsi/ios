@@ -3,3 +3,18 @@
 
 /* Confirms a dialog opened by the web app */
 "OK" = "OK";
+
+/* Shown in the system sheet while waiting for an NFC tag */
+"Hold your iPhone near the NFC tag." = "Halte Dein iPhone an den NFC-Tag.";
+
+/* Shown in the system sheet after an NFC tag was written */
+"Written to the NFC tag." = "Der NFC-Tag wurde beschrieben.";
+
+/* Shown in the system sheet when an NFC tag could not be written */
+"Writing to the NFC tag failed." = "Der NFC-Tag konnte nicht beschrieben werden.";
+
+/* Shown in the system sheet when several NFC tags are in range */
+"More than one NFC tag was found. Hold your iPhone near only one." = "Es wurde mehr als ein NFC-Tag gefunden. Halte Dein iPhone an nur einen.";
+
+/* Shown in the system sheet when an NFC tag is not a MIFARE tag */
+"This NFC tag is not supported. Try an NTAG sticker." = "Dieser NFC-Tag wird nicht unterstützt. Versuche es mit einem NTAG-Sticker.";
