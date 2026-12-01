@@ -216,7 +216,7 @@ whattotest() {
 # and submits it to beta review, which external testers need before they get the build.
 # Waits until App Store Connect has processed the build. Reads BUNDLE_ID and the variables of token.
 testflight() {
-  local tag=$1 notes app build list groups body
+  local tag=$1 notes app build list groups body attempt
   notes=$(whattotest "$tag")
   # Assignments, unlike arguments, pass a failing command substitution on to set -e.
   app=$(app)
@@ -231,7 +231,14 @@ testflight() {
     return 0
   fi
   body=$(jq -n --argjson groups "$groups" '{data: $groups}')
-  api POST "/v1/builds/$build/relationships/betaGroups" "$body" >/dev/null
+  # Right after processing, App Store Connect can still answer 404 for the build here, though it
+  # accepted it for the localizations above, so the call is retried for a while.
+  for attempt in {1..10}; do
+    if api POST "/v1/builds/$build/relationships/betaGroups" "$body" >/dev/null; then break; fi
+    [ "$attempt" -lt 10 ] || fail "App Store Connect kept refusing to add the build of $tag to the external TestFlight groups."
+    echo "Retrying to add the build of $tag to the external TestFlight groups." >&2
+    sleep 60
+  done
   echo "Added the build of $tag to $(jq length <<<"$groups") external TestFlight groups."
   # A rerun finds the build submitted already, which Apple would refuse to take a second time.
   if [ "$(api GET "/v1/betaAppReviewSubmissions?filter[build]=$build" | jq -r '.data[0].id // empty')" ]; then
