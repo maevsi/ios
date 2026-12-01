@@ -1,0 +1,1 @@
+You can now write attendances to NFC tags and verify tags.

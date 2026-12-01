@@ -1,0 +1,1 @@
+Du kannst jetzt Teilnahmen auf NFC-Tags schreiben und Tags prüfen.
