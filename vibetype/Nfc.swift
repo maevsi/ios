@@ -87,6 +87,8 @@ final class NfcBridge: NSObject, NFCTagReaderSessionDelegate {
     private var scanId: Int?
     private var write: (id: Int, message: NFCNDEFMessage)?
     private var isWriting = false
+    // Also restored once a supported tag connects, replacing a hint about a tag that was not.
+    private let holdMessage = NSLocalizedString("Hold your iPhone near the NFC tag.", comment: "Shown in the system sheet while waiting for an NFC tag")
 
     init(dispatch: @escaping (String) -> Void) {
         self.dispatch = dispatch
@@ -101,7 +103,12 @@ final class NfcBridge: NSObject, NFCTagReaderSessionDelegate {
         switch type {
         case "scan":
             scanId = id
-            begin()
+            // A tag kept connected from an earlier scan is not detected again.
+            if tag == nil {
+                begin()
+            } else {
+                sendReading()
+            }
         case "write":
             let payloads = (body["urls"] as? [String] ?? []).map { URL(string: $0).flatMap(NFCNDEFPayload.wellKnownTypeURIPayload(url:)) }
             guard !payloads.isEmpty, !payloads.contains(where: { $0 == nil }) else {
@@ -132,7 +139,7 @@ final class NfcBridge: NSObject, NFCTagReaderSessionDelegate {
     private func begin() {
         guard session == nil else { return }
         session = NFCTagReaderSession(pollingOption: .iso14443, delegate: self, queue: .main)
-        session?.alertMessage = NSLocalizedString("Hold your iPhone near the NFC tag.", comment: "Shown in the system sheet while waiting for an NFC tag")
+        session?.alertMessage = holdMessage
         session?.begin()
     }
 
@@ -211,7 +218,13 @@ final class NfcBridge: NSObject, NFCTagReaderSessionDelegate {
     }
 
     func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
-        guard tags.count == 1, let detected = tags.first, case let .miFare(tag) = detected else {
+        guard tags.count == 1 else {
+            session.alertMessage = NSLocalizedString("More than one NFC tag was found. Hold your iPhone near only one.", comment: "Shown in the system sheet when several NFC tags are in range")
+            session.restartPolling()
+            return
+        }
+        guard let detected = tags.first, case let .miFare(tag) = detected else {
+            session.alertMessage = NSLocalizedString("This NFC tag is not supported. Try an NTAG sticker.", comment: "Shown in the system sheet when an NFC tag is not a MIFARE tag")
             session.restartPolling()
             return
         }
@@ -222,11 +235,15 @@ final class NfcBridge: NSObject, NFCTagReaderSessionDelegate {
                 return
             }
             self.tag = tag
-            if let id = self.scanId {
-                self.scanId = nil
-                self.send(["id": id, "serialNumber": nfcSerialNumber(tag.identifier), "type": "reading"])
-            }
+            session.alertMessage = holdMessage
+            self.sendReading()
             self.performWrite()
         }
+    }
+
+    private func sendReading() {
+        guard let tag, let id = scanId else { return }
+        scanId = nil
+        send(["id": id, "serialNumber": nfcSerialNumber(tag.identifier), "type": "reading"])
     }
 }

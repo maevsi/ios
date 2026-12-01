@@ -12,3 +12,9 @@
 
 /* Shown in the system sheet when an NFC tag could not be written */
 "Writing to the NFC tag failed." = "Der NFC-Tag konnte nicht beschrieben werden.";
+
+/* Shown in the system sheet when several NFC tags are in range */
+"More than one NFC tag was found. Hold your iPhone near only one." = "Es wurde mehr als ein NFC-Tag gefunden. Halte Dein iPhone an nur einen.";
+
+/* Shown in the system sheet when an NFC tag is not a MIFARE tag */
+"This NFC tag is not supported. Try an NTAG sticker." = "Dieser NFC-Tag wird nicht unterstützt. Versuche es mit einem NTAG-Sticker.";
