@@ -28,6 +28,8 @@
 	<string>public.app-category.social-networking</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NFCReaderUsageDescription</key>
+	<string>Write an event attendance to an NFC tag and check that a tag is the one written for it.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of an event poster, for example one on a lamp post, and the app fills in the event's name, date and place for you.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

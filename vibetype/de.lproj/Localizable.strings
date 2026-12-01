@@ -3,3 +3,12 @@
 
 /* Confirms a dialog opened by the web app */
 "OK" = "OK";
+
+/* Shown in the system sheet while waiting for an NFC tag */
+"Hold your iPhone near the NFC tag." = "Halte Dein iPhone an den NFC-Tag.";
+
+/* Shown in the system sheet after an NFC tag was written */
+"Written to the NFC tag." = "Der NFC-Tag wurde beschrieben.";
+
+/* Shown in the system sheet when an NFC tag could not be written */
+"Writing to the NFC tag failed." = "Der NFC-Tag konnte nicht beschrieben werden.";

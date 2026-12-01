@@ -21,6 +21,9 @@ class ViewController: UIViewController, WKNavigationDelegate, UIDocumentInteract
     lazy var geolocationBridge = GeolocationBridge { [weak self] detail in
         self?.dispatchEvent(eventName: "geolocation-result", detail: detail)
     }
+    lazy var nfcBridge = NfcBridge { [weak self] detail in
+        self?.dispatchEvent(eventName: "nfc-result", detail: detail)
+    }
 
     private var themeObservation: NSKeyValueObservation?
     var currentWebViewTheme: UIUserInterfaceStyle = .unspecified
@@ -246,6 +249,9 @@ extension ViewController: WKScriptMessageHandler {
         }
         if message.name == "geolocation" && isAllowedSecurityOrigin(message.frameInfo.securityOrigin) {
             geolocationBridge.handle(message.body)
+        }
+        if message.name == "nfc" && isAllowedSecurityOrigin(message.frameInfo.securityOrigin) {
+            nfcBridge.handle(message.body)
         }
         if message.name == "poster-scan" {
             handlePosterScan()
