@@ -1,3 +1,9 @@
+## [0.9.0](https://github.com/maevsi/ios/compare/0.8.5...0.9.0) (2026-12-01)
+
+### Features
+
+* **nfc:** bridge web nfc to core nfc ([#90](https://github.com/maevsi/ios/issues/90)) ([afc8721](https://github.com/maevsi/ios/commit/afc8721ae7d4bb8a7f308d74fa3eccd3919dab9f))
+
 ## [0.8.5](https://github.com/maevsi/ios/compare/0.8.4...0.8.5) (2026-11-28)
 
 ### Bug Fixes
