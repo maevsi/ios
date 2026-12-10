@@ -50,8 +50,8 @@ Currently `02` and `06` show the test account's public event "Board Game Night",
 The app shows the web app full screen, so the screenshots are framed from captures of the web app in a browser, signed in with the test account, at the devices' point sizes and scale (393 × 852 at 3x and 1032 × 1376 at 2x): `/dashboard`, `/discover`, a public event page, `/event/create`, the test account's own event, and poster hunting, in light mode and, for poster hunting, dark mode.
 The German set uses the same paths with a `/de` prefix, such as `/de/discover`.
 
-The scripts in [maevsi/android's `tools/store-screenshots/`](https://github.com/maevsi/android/tree/main/tools/store-screenshots) take the captures and frame them for both stores: headline in Raleway, the capture in a device frame with a 9:41 status bar, and on iPhone the lifted part at 1.25 times its size on the screen, in its own place.
-Their [README](https://github.com/maevsi/android/blob/main/tools/store-screenshots/README.md) has the steps; copy the App Store sets from their output into `screenshots/`.
+The scripts in [maevsi/design's `vibetype/app/store-screenshots/`](https://github.com/maevsi/design/tree/main/vibetype/app/store-screenshots) take the captures and frame them for both stores: headline in Raleway, the capture in a device frame with a 9:41 status bar, and on iPhone the lifted part at 1.25 times its size on the screen, in its own place.
+Their [README](https://github.com/maevsi/design/blob/main/vibetype/app/store-screenshots/README.md) has the steps; copy the App Store sets from their output into `screenshots/`.
 
 ## Storage
 
