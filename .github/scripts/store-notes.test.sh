@@ -10,11 +10,18 @@ git config user.email test@example.com
 git config user.name test
 
 fragment() {
-  mkdir -p "store-notes/$1"
-  printf '%s\n' "$2" >"store-notes/$1/de-DE.txt"
-  printf '%s\n' "$3" >"store-notes/$1/en-US.txt"
+  mkdir -p "store-notes/unreleased/$1"
+  printf '%s\n' "$2" >"store-notes/unreleased/$1/de-DE.txt"
+  printf '%s\n' "$3" >"store-notes/unreleased/$1/en-US.txt"
   git add store-notes
   git commit -qm "$1"
+}
+# release VERSION: archives the fragments like semantic-release does, then tags the release commit.
+release() {
+  "$script" archive "$1"
+  git add -A store-notes
+  git commit -q --allow-empty -m "chore(release): $1"
+  git tag "$1"
 }
 expect() {
   [ "$1" = "$2" ] || {
@@ -30,25 +37,37 @@ fails() {
 }
 
 fragment old 'Alt' 'Old'
-git tag 1.0.0
+release 1.0.0
 fragment splash 'Der Startbildschirm ist jetzt hell.' 'The start screen is light now.'
-git tag 1.0.1
-git commit -q --allow-empty -m deps
-git tag 1.0.2
-git commit -q --allow-empty -m beta
-git tag 1.1.0-beta.1
+fragment gone 'Weg' 'Gone'
+git rm -rq store-notes/unreleased/gone
+git commit -qm 'drop gone'
+release 1.0.1
+release 1.0.2
 fragment umlaut "$(printf 'ä%.0s' {1..150})" 'Umlauts count as one character.'
-git tag 1.1.0
+git tag pr-umlaut
+git mv store-notes/unreleased/umlaut store-notes/unreleased/umlauts
+git commit -qm 'rename umlaut'
+release 1.1.0-beta.1
+
+# A prerelease leaves its fragments unarchived, and its notes include them.
+expect "$("$script" notes 1.0.2 1.1.0-beta.1 en-US)" '• Umlauts count as one character.'
+release 1.1.0
+
+# Releases archive their fragments in the order they were added.
+expect "$(<store-notes/1.0.1/en-US.txt)" '• The start screen is light now.'
+[ ! -e store-notes/1.0.2 ] && [ ! -e store-notes/1.1.0-beta.1 ] && [ ! -e store-notes/unreleased ] || { echo 'unexpected archive'; exit 1; }
+fails archive 1.1.0
+expect "$("$script" versions 1.0.0 1.1.0 | tr '\n' ' ')" '1.0.1 1.1.0 '
 
 # The previous release skips prereleases, and the first release has none.
 expect "$("$script" previous 1.1.0)" 1.0.2
 expect "$("$script" previous 1.0.0)" ''
 
-# Fragments of every release since the previous one, oldest first.
+# Notes of every release since the previous one, oldest first.
 expect "$("$script" notes 1.0.0 1.1.0 de-DE)" "• Der Startbildschirm ist jetzt hell."$'\n'"• $(printf 'ä%.0s' {1..150})"
 expect "$("$script" notes 1.0.0 1.1.0 en-US)" $'• The start screen is light now.\n• Umlauts count as one character.'
 expect "$("$script" notes 1.0.1 1.0.2 en-US)" ''
-fails notes 0.9.0 1.1.0 en-US
 
 # The App Store notes of every locale, which overrides replace, and which need both locales.
 expect "$("$script" whatsnew 1.0.0 1.0.1)" '{"de-DE":"• Der Startbildschirm ist jetzt hell.","en-US":"• The start screen is light now."}'
@@ -57,7 +76,7 @@ expect "$(RELEASE_NOTES_DE='Neu' RELEASE_NOTES_EN='New' "$script" whatsnew 1.0.1
 RELEASE_NOTES_DE='Neu' fails whatsnew 1.0.1 1.0.2
 RELEASE_NOTES_DE=$(printf 'x%.0s' {1..4001}) RELEASE_NOTES_EN='New' fails whatsnew 1.0.1 1.0.2
 
-# TestFlight shows the fragments since the previous release, or a generic text without any.
+# TestFlight shows the notes since the previous release, or a generic text without any.
 generic='{"de-DE":"• Fehlerbehebungen und kleine Verbesserungen.","en-US":"• Bug fixes and minor improvements."}'
 expect "$("$script" whattotest 1.0.1 2>/dev/null)" '{"de-DE":"• Der Startbildschirm ist jetzt hell.","en-US":"• The start screen is light now."}'
 expect "$("$script" whattotest 1.0.0 2>/dev/null)" "$generic"
@@ -67,7 +86,11 @@ expect "$("$script" whattotest 1.0.2 2>/dev/null)" "$generic"
 check_pr() { BASE=$1 HEAD=$2 TITLE=$3 AUTHOR=someone SKIP=${4:-false} "$script" pr; }
 check_pr 1.0.1 1.0.2 'chore(ci): tidy up'
 check_pr 1.0.1 1.0.2 'fix(deps): update' true
-check_pr 1.0.2 1.1.0 'feat(ui): add umlauts'
+git checkout -q pr-umlaut
+check_pr 1.0.2 pr-umlaut 'feat(ui): add umlauts'
+git checkout -q -
+# Archived versions hold several lines and are no fragments.
+check_pr 1.1.0-beta.1 1.1.0 'docs(notes): reword'
 BASE=1.0.1 HEAD=1.0.2 TITLE='fix(deps): update' AUTHOR='renovate[bot]' SKIP=false "$script" pr
 BASE=1.0.1 HEAD=1.0.2 TITLE='fix(ui): change color' AUTHOR=someone SKIP=false fails pr
 mkdir store-notes/broken

@@ -1,1 +1,0 @@
-The app now asks for your location only once instead of twice.

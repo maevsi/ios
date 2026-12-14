@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Checks the store release notes that pull requests add under store-notes/, sends them to TestFlight
-# as the "What to Test" text of a release, and submits releases to App Store review with them as
-# "What's New". See docs/store-notes.md.
+# Checks the store release notes that pull requests add under store-notes/unreleased/, archives them
+# per version on release, sends them to TestFlight as the "What to Test" text of a release, and
+# submits releases to App Store review with them as "What's New". See docs/store-notes.md.
 set -euo pipefail
 # Without it, a failing API call inside $(...) lets the function go on with an empty response.
 shopt -s inherit_errexit
@@ -11,6 +11,8 @@ export LC_ALL=C.UTF-8
 locales=(de-DE en-US)
 fragment_limit=150
 notes_limit=4000
+archive_dir=store-notes
+unreleased_dir=$archive_dir/unreleased
 
 fail() {
   echo "::error::$*" >&2
@@ -43,12 +45,12 @@ check() {
 pr() {
   local list touched=() added
   # Process substitution would swallow a failing git diff, so the list goes through a variable.
-  list=$(git diff --diff-filter=d --name-only "$BASE...$HEAD" -- store-notes/ | sed 's|/[^/]*$||' | sort -u)
+  list=$(git diff --diff-filter=d --name-only "$BASE...$HEAD" -- "$unreleased_dir/" | sed 's|/[^/]*$||' | sort -u)
   [ -z "$list" ] || mapfile -t touched <<<"$list"
   [ "${#touched[@]}" -eq 0 ] || check "${touched[@]}"
   if [[ $TITLE =~ ^(feat|fix|perf)(\(.*\))?!?: ]] && [ "$SKIP" != true ] && [ "$AUTHOR" != 'renovate[bot]' ]; then
-    added=$(git diff --diff-filter=A --name-only "$BASE...$HEAD" -- store-notes/)
-    [ -n "$added" ] || fail "This pull request triggers a release, so it needs store release notes in store-notes/<slug>/de-DE.txt and en-US.txt, or the no-store-notes label if users notice nothing. See docs/store-notes.md."
+    added=$(git diff --no-renames --diff-filter=A --name-only "$BASE...$HEAD" -- "$unreleased_dir/")
+    [ -n "$added" ] || fail "This pull request triggers a release, so it needs store release notes in $unreleased_dir/<slug>/de-DE.txt and en-US.txt, or the no-store-notes label if users notice nothing. See docs/store-notes.md."
   fi
 }
 
@@ -57,31 +59,73 @@ previous() {
   git describe --tags --abbrev=0 --exclude '*-*' "refs/tags/$1^" 2>/dev/null || true
 }
 
-# collect FROM TO: prints the fragment directories added after tag FROM up to tag TO, oldest first.
-collect() {
-  local ref
-  for ref in "$1" "$2"; do
-    git rev-parse -q --verify "refs/tags/$ref" >/dev/null || fail "There is no tag $ref."
-  done
-  git log --reverse --diff-filter=A --name-only --format= "refs/tags/$1..refs/tags/$2" -- store-notes/ |
+# fragments: prints the fragment directories under unreleased/, in the order they were added.
+fragments() {
+  # Without --no-renames, a fragment moved within a pull request would show as renamed, not added.
+  git log --reverse --no-renames --diff-filter=A --name-only --format= -- "$unreleased_dir/" |
     sed 's|/[^/]*$||' | awk '!seen[$0]++' | while read -r dir; do
-      # A fragment deleted again before TO no longer describes the release.
+      # A fragment deleted again describes nothing.
       if [ -d "$dir" ]; then echo "$dir"; fi
     done
 }
 
-# notes FROM TO LOCALE: prints one bullet per fragment between the tags, or nothing when there are none.
-notes() {
-  local list dirs=() dir
-  list=$(collect "$1" "$2")
+# archive VERSION: merges the fragments under unreleased/ into VERSION/, one bullet per fragment, and
+# deletes them. A prerelease leaves them to the next release.
+archive() {
+  local list dirs=() locale
+  [[ $1 != *-* ]] || return 0
+  [ ! -e "$archive_dir/$1" ] || fail "$archive_dir/$1 exists already."
+  list=$(fragments)
   [ -n "$list" ] || return 0
   mapfile -t dirs <<<"$list"
-  check "${dirs[@]}"
-  for dir in "${dirs[@]}"; do printf '• %s\n' "$(<"$dir/$3.txt")"; done
+  mkdir "$archive_dir/$1"
+  for locale in "${locales[@]}"; do
+    bullets "$locale" "${dirs[@]}" >"$archive_dir/$1/$locale.txt"
+  done
+  rm -r "${dirs[@]}"
+  # Fails when fragments that were never committed remain, which keeps them.
+  rmdir "$unreleased_dir" 2>/dev/null || true
 }
 
-# whatsnew FROM TO: prints the notes of every locale as one line of JSON, from the fragments between
-# the tags unless RELEASE_NOTES_DE or RELEASE_NOTES_EN replaces them, or nothing when there are none.
+# bullets LOCALE DIR...: checks the fragments and prints one bullet per fragment.
+bullets() {
+  local locale=$1 dir
+  shift
+  check "$@"
+  for dir in "$@"; do printf '• %s\n' "$(<"$dir/$locale.txt")"; done
+}
+
+# newer A B: succeeds when version A comes after version B.
+newer() {
+  [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ]
+}
+
+# versions FROM TO: prints the archived versions after FROM up to TO, oldest first.
+versions() {
+  local dir version
+  for dir in "$archive_dir"/*/; do
+    version=${dir%/}
+    version=${version##*/}
+    if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && newer "$version" "$1" && ! newer "$version" "$2"; then
+      echo "$version"
+    fi
+  done | sort -V
+}
+
+# notes FROM TO LOCALE: prints the notes of the versions archived after FROM up to TO, and of the
+# fragments a prerelease TO left unarchived, or nothing when there are none.
+notes() {
+  local version list dirs=()
+  for version in $(versions "$1" "$2"); do cat "$archive_dir/$version/$3.txt"; done
+  [[ $2 == *-* ]] || return 0
+  list=$(fragments)
+  [ -n "$list" ] || return 0
+  mapfile -t dirs <<<"$list"
+  bullets "$3" "${dirs[@]}"
+}
+
+# whatsnew FROM TO: prints the notes of every locale as one line of JSON, from the notes between the
+# releases unless RELEASE_NOTES_DE or RELEASE_NOTES_EN replaces them, or nothing when there are none.
 whatsnew() {
   local locale text json='{}' count=0
   for locale in "${locales[@]}"; do
@@ -198,7 +242,7 @@ localize() {
   done
 }
 
-# whattotest TAG: prints the "What to Test" text of TAG as one line of JSON, from the fragments since
+# whattotest TAG: prints the "What to Test" text of TAG as one line of JSON, from the notes since
 # the previous release, or a generic text, since external testing requires one.
 whattotest() {
   local from notes=''
@@ -293,10 +337,10 @@ submit() {
 }
 
 case "${1:-}" in
-  check | collect | live | notes | pr | previous | submit | testflight | token | whatsnew | whattotest)
+  archive | check | live | notes | pr | previous | submit | testflight | token | versions | whatsnew | whattotest)
     command=$1
     shift
     "$command" "$@"
     ;;
-  *) fail "Usage: $0 check DIR... | collect FROM TO | live | notes FROM TO LOCALE | pr | previous TAG | submit TAG | testflight TAG | token | whatsnew FROM TO | whattotest TAG" ;;
+  *) fail "Usage: $0 archive VERSION | check DIR... | live | notes FROM TO LOCALE | pr | previous TAG | submit TAG | testflight TAG | token | versions FROM TO | whatsnew FROM TO | whattotest TAG" ;;
 esac
