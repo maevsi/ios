@@ -37,9 +37,15 @@
             }
         ],
         [
+            "@semantic-release/exec",
+            {
+                "prepareCmd": ".github/scripts/store-notes.sh archive ${nextRelease.version}"
+            }
+        ],
+        [
             "@semantic-release/git",
             {
-                "assets": ["CHANGELOG.md", "vibetype.xcodeproj/project.pbxproj"]
+                "assets": ["CHANGELOG.md", "store-notes", "vibetype.xcodeproj/project.pbxproj"]
             }
         ],
         "@semantic-release/github"

@@ -1,1 +1,0 @@
-The tracking prompt and the buttons in dialogs now appear in German too.

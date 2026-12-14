@@ -1,1 +1,0 @@
-The app no longer crashes when you print a page that is still loading.
